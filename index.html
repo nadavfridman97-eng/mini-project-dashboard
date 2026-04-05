@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Project — Lead Pipeline Analysis</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --navy:   #1E2761;
+    --ice:    #CADCFC;
+    --white:  #FFFFFF;
+    --red:    #E24B4A;
+    --green:  #1D9E75;
+    --amber:  #EF9F27;
+    --gray:   #64748B;
+    --bg:     #F8F9FC;
+    --dark:   #0D1B4B;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: #0a0f2e;
+    color: var(--white);
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* SLIDES CONTAINER */
+  .deck { width: 100vw; height: 100vh; position: relative; }
+
+  .slide {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    opacity: 0; pointer-events: none;
+    transform: translateX(60px);
+    transition: opacity 0.5s ease, transform 0.5s ease;
+  }
+  .slide.active {
+    opacity: 1; pointer-events: all;
+    transform: translateX(0);
+  }
+  .slide.exit {
+    opacity: 0;
+    transform: translateX(-60px);
+  }
+
+  /* NAV */
+  .nav {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 16px; z-index: 100;
+    background: rgba(255,255,255,0.08);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 50px; padding: 10px 20px;
+  }
+  .nav-btn {
+    background: none; border: none; color: var(--ice);
+    font-size: 18px; cursor: pointer; padding: 4px 10px;
+    border-radius: 20px; transition: background 0.2s;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .nav-btn:hover { background: rgba(255,255,255,0.1); }
+  .nav-dots { display: flex; gap: 6px; }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: rgba(255,255,255,0.3); cursor: pointer;
+    transition: all 0.3s;
+  }
+  .dot.active { background: var(--ice); transform: scale(1.4); }
+  .slide-counter { font-size: 12px; color: rgba(255,255,255,0.4); min-width: 40px; text-align: center; }
+
+  /* ─── SLIDE 1: TITLE ─── */
+  #s1 { background: var(--dark); justify-content: center; padding: 60px; }
+  #s1 .top-line { position: absolute; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, var(--ice), var(--navy)); }
+  #s1 .badge { font-size: 11px; letter-spacing: 0.2em; color: var(--ice); opacity: 0.7; margin-bottom: 24px; text-transform: uppercase; }
+  #s1 h1 { font-family: 'Playfair Display', serif; font-size: clamp(36px, 5vw, 62px); line-height: 1.1; margin-bottom: 40px; }
+  #s1 h1 span { color: var(--ice); }
+  #s1 .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 48px; }
+  #s1 .card {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px; padding: 24px;
+    border-top: 3px solid var(--border-col);
+  }
+  #s1 .card .num { font-size: 11px; font-weight: 600; letter-spacing: 0.15em; opacity: 0.5; margin-bottom: 10px; }
+  #s1 .card h3 { font-size: 15px; font-weight: 600; margin-bottom: 10px; color: var(--ice); }
+  #s1 .card p { font-size: 13px; color: rgba(255,255,255,0.55); line-height: 1.6; }
+  #s1 .meta { position: absolute; bottom: 80px; left: 60px; font-size: 12px; color: rgba(255,255,255,0.3); }
+
+  /* ─── LIGHT SLIDES ─── */
+  .light-slide { background: var(--bg); color: var(--navy); }
+  .light-slide .slide-label {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.2em;
+    text-transform: uppercase; margin-bottom: 8px;
+  }
+  .light-slide h2 { font-family: 'Playfair Display', serif; font-size: clamp(24px, 3.5vw, 40px); line-height: 1.2; margin-bottom: 4px; }
+  .light-slide h2 span { color: var(--accent-col); }
+  .light-slide .content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .side-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
+
+  .slide-header { padding: 32px 48px 20px; }
+  .slide-body { flex: 1; padding: 0 48px 80px; overflow: hidden; }
+
+  /* ─── SLIDE 2: FUNNEL ─── */
+  #s2 { --accent-col: var(--red); }
+  #s2 .side-bar { background: var(--red); }
+  #s2 .funnel-wrap { display: flex; gap: 32px; height: 100%; align-items: center; }
+  #s2 .funnel-bars { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+  .funnel-bar-row { display: flex; align-items: center; gap: 12px; }
+  .funnel-bar-track { flex: 1; height: 46px; background: rgba(0,0,0,0.05); border-radius: 6px; overflow: hidden; }
+  .funnel-bar-fill { height: 100%; border-radius: 6px; display: flex; align-items: center; padding: 0 16px; transition: width 1s ease; }
+  .funnel-bar-fill span { font-weight: 600; font-size: 14px; color: white; }
+  .funnel-bar-label { width: 100px; font-size: 13px; font-weight: 500; color: var(--gray); text-align: right; }
+  .funnel-bar-pct { width: 55px; font-size: 12px; color: var(--gray); }
+  #s2 .funnel-insight { flex: 0 0 260px; }
+  .insight-box { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+  .insight-box .ins-title { font-size: 12px; font-weight: 600; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.1em; }
+  .big-stat { font-family: 'Playfair Display', serif; font-size: 52px; font-weight: 900; line-height: 1; }
+  .big-stat-label { font-size: 12px; color: var(--gray); margin-top: 6px; }
+  .warning-box { background: #fff5f5; border: 1px solid var(--red); border-radius: 8px; padding: 12px; margin-top: 16px; font-size: 11px; color: var(--red); line-height: 1.5; }
+
+  /* ─── SLIDE 3: CHANNELS ─── */
+  #s3 { --accent-col: var(--navy); }
+  #s3 .side-bar { background: var(--navy); }
+  #s3 .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; height: 100%; }
+  .chart-card { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); display: flex; flex-direction: column; }
+  .chart-card-title { font-size: 12px; font-weight: 600; color: var(--gray); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 12px; }
+
+  /* ─── SLIDE 4: MARCUS ─── */
+  #s4 { --accent-col: var(--amber); }
+  #s4 .side-bar { background: var(--amber); }
+  #s4 .marcus-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+  .stat-card { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); border-top: 3px solid var(--sc); text-align: center; }
+  .stat-card .sv { font-family: 'Playfair Display', serif; font-size: 36px; font-weight: 900; color: var(--sc); }
+  .stat-card .sl { font-size: 11px; color: var(--gray); margin-top: 6px; line-height: 1.4; }
+  #s4 .marcus-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  /* ─── SLIDE 5: LINKEDIN ─── */
+  #s5 { --accent-col: var(--green); }
+  #s5 .side-bar { background: var(--green); }
+  #s5 .li-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; height: 100%; }
+  .li-card { background: white; border-radius: 12px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); display: flex; flex-direction: column; }
+  .li-card.good { border-top: 4px solid var(--green); }
+  .li-card.bad  { border-top: 4px solid var(--red); }
+  .li-result { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 900; margin: 12px 0; }
+  .li-result.good { color: var(--green); }
+  .li-result.bad  { color: var(--red); }
+  .li-stat { font-size: 12px; color: var(--gray); margin-bottom: 6px; }
+  #s5 .rec-box { background: #f0faf5; border: 1.5px solid var(--green); border-radius: 10px; padding: 14px 18px; margin-top: 16px; font-size: 12px; color: var(--navy); line-height: 1.6; }
+
+  /* ─── SLIDE 6: SEASONALITY ─── */
+  #s6 { --accent-col: var(--navy); }
+  #s6 .side-bar { background: var(--navy); }
+  #s6 .season-layout { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; height: 100%; }
+  #s6 .season-cards { display: flex; flex-direction: column; gap: 12px; }
+  .season-card { background: white; border-radius: 12px; padding: 16px 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); display: flex; align-items: center; gap: 16px; border-left: 4px solid var(--sc); }
+  .season-icon { font-size: 28px; font-weight: 900; color: var(--sc); width: 36px; text-align: center; }
+  .season-content h4 { font-size: 14px; font-weight: 600; color: var(--navy); margin-bottom: 4px; }
+  .season-content p { font-size: 12px; color: var(--gray); line-height: 1.5; }
+
+  /* ─── SLIDE 7: KPIs ─── */
+  #s7 { --accent-col: var(--navy); }
+  #s7 { background: var(--dark); color: white; }
+  #s7 .side-bar { background: var(--ice); }
+  #s7 .kpi-table { width: 100%; border-collapse: collapse; }
+  #s7 .kpi-table th { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255,255,255,0.4); padding: 10px 16px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.1); }
+  #s7 .kpi-table td { padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,0.07); font-size: 13px; vertical-align: middle; }
+  #s7 .kpi-table tr:hover td { background: rgba(255,255,255,0.04); }
+  #s7 .kpi-name { font-weight: 600; color: var(--ice); }
+  #s7 .kpi-formula { color: rgba(255,255,255,0.5); font-size: 12px; }
+  #s7 .kpi-current { font-family: 'Playfair Display', serif; font-size: 18px; font-weight: 700; }
+  #s7 .kpi-target { color: var(--green); font-weight: 600; }
+  .owner-badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 10px; font-weight: 600; letter-spacing: 0.05em; }
+  .owner-sales { background: rgba(30,39,97,0.3); color: var(--ice); }
+  .owner-revops { background: rgba(29,158,117,0.2); color: #5DCAA5; }
+  .owner-both { background: rgba(239,159,39,0.2); color: #FAC775; }
+  #s7 .slide-header { color: white; }
+  #s7 .slide-label { color: var(--ice); opacity: 0.7; }
+
+  /* ─── SLIDE 8: ACTION PLAN ─── */
+  #s8 { --accent-col: var(--green); }
+  #s8 .side-bar { background: var(--green); }
+  #s8 .action-list { display: flex; flex-direction: column; gap: 14px; }
+  .action-item { background: white; border-radius: 12px; padding: 18px 22px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); display: flex; align-items: center; gap: 20px; }
+  .action-num { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 900; color: white; flex-shrink: 0; }
+  .action-body { flex: 1; }
+  .action-body h4 { font-size: 15px; font-weight: 600; color: var(--navy); margin-bottom: 4px; }
+  .action-body p { font-size: 12px; color: var(--gray); }
+  .action-tags { display: flex; gap: 8px; flex-shrink: 0; flex-direction: column; align-items: flex-end; }
+  .tag { padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .tag-when { background: #EEF2FF; color: var(--navy); }
+  .tag-who { background: #f0faf5; color: var(--green); }
+  #s8 .biz-case { background: #fff5f5; border: 1px solid var(--red); border-radius: 10px; padding: 12px 18px; margin-top: 16px; font-size: 12px; color: var(--red); }
+
+  /* ─── SLIDE 9: LIMITATIONS ─── */
+  #s9 { --accent-col: var(--gray); }
+  #s9 .side-bar { background: var(--gray); }
+  #s9 .lim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; height: 100%; }
+  .lim-col h3 { font-size: 13px; font-weight: 600; color: var(--gray); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 14px; }
+  .lim-item { background: white; border-radius: 10px; padding: 14px 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 10px; font-size: 12px; color: var(--navy); line-height: 1.6; }
+  .opp-item { background: white; border-radius: 10px; padding: 14px 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 10px; border-left: 3px solid var(--oc); }
+  .opp-item .opp-title { font-size: 13px; font-weight: 600; color: var(--oc); margin-bottom: 4px; }
+  .opp-item .opp-body { font-size: 12px; color: var(--gray); }
+
+  /* ─── SLIDE 10: APPENDIX ─── */
+  #s10 { background: var(--dark); }
+  #s10 .app-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+  #s10 h3 { font-size: 12px; font-weight: 600; letter-spacing: 0.15em; color: var(--ice); opacity: 0.6; text-transform: uppercase; margin-bottom: 16px; }
+  #s10 .app-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px; color: rgba(255,255,255,0.6); }
+  #s10 .app-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ice); opacity: 0.5; flex-shrink: 0; }
+  #s10 .slide-header { color: white; }
+  #s10 .slide-label { color: var(--ice); opacity: 0.6; }
+
+  canvas { max-width: 100%; }
+</style>
+</head>
+<body>
+
+<div class="deck">
+
+  <!-- SLIDE 1: TITLE -->
+  <div class="slide active" id="s1">
+    <div class="top-line"></div>
+    <div class="badge">Lead Pipeline Analysis · FY 2024</div>
+    <h1 style="font-size:clamp(56px,9vw,96px);letter-spacing:-3px;line-height:1;">Mini Project</h1>
+    <div class="cards">
+      <div class="card" style="--border-col: var(--red)">
+        <div class="num">FINDING 01</div>
+        <h3>Funnel Breaks at Closing</h3>
+        <p>67% of leads were qualified. Only 12.9% of those actually closed.</p>
+      </div>
+      <div class="card" style="--border-col: var(--amber)">
+        <div class="num">FINDING 02</div>
+        <h3>Lead Distribution is Broken</h3>
+        <p>One rep carries 6× more complex deals than the team average.</p>
+      </div>
+      <div class="card" style="--border-col: var(--green)">
+        <div class="num">FINDING 03</div>
+        <h3>LinkedIn — $937K in Missed Pipeline</h3>
+        <p>18 companies reached out and got no timely response. Avg response time 21+ hours. The problem isn't the channel — it's the follow-up.</p>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- SLIDE 2: FUNNEL -->
+  <div class="slide light-slide" id="s2">
+    <div class="side-bar"></div>
+    <div class="slide-header">
+      <div class="slide-label" style="color:var(--red)">Finding 01</div>
+      <h2>The Funnel Isn't Broken at the Top —<br><span>It's Broken at the Bottom</span></h2>
+    </div>
+    <div class="slide-body">
+      <div class="funnel-wrap">
+        <div class="funnel-bars">
+          <div class="funnel-bar-row">
+            <div class="funnel-bar-label">Total Leads</div>
+            <div class="funnel-bar-track"><div class="funnel-bar-fill" style="width:100%;background:var(--navy)"><span>600</span></div></div>
+            <div class="funnel-bar-pct">100%</div>
+          </div>
+          <div class="funnel-bar-row">
+            <div class="funnel-bar-label">Contacted</div>
+            <div class="funnel-bar-track"><div class="funnel-bar-fill" style="width:82%;background:#1C5FAD"><span>417</span></div></div>
+            <div class="funnel-bar-pct">69.5%</div>
+          </div>
+          <div class="funnel-bar-row">
+            <div class="funnel-bar-label">Qualified</div>
+            <div class="funnel-bar-track"><div class="funnel-bar-fill" style="width:64%;background:var(--amber)"><span>279</span></div></div>
+            <div class="funnel-bar-pct">66.9%</div>
+          </div>
+          <div class="funnel-bar-row">
+            <div class="funnel-bar-label">Proposal</div>
+            <div class="funnel-bar-track"><div class="funnel-bar-fill" style="width:41%;background:#D85A30"><span>160</span></div></div>
+            <div class="funnel-bar-pct">57.3%</div>
+          </div>
+          <div class="funnel-bar-row">
+            <div class="funnel-bar-label">Negotiation</div>
+            <div class="funnel-bar-track"><div class="funnel-bar-fill" style="width:22%;background:var(--red)"><span>87</span></div></div>
+            <div class="funnel-bar-pct">54.4%</div>
+          </div>
+          <div class="funnel-bar-row">
+            <div class="funnel-bar-label">Won</div>
+            <div class="funnel-bar-track"><div class="funnel-bar-fill" style="width:9%;background:var(--green)"><span>36</span></div></div>
+            <div class="funnel-bar-pct">6%</div>
+          </div>
+          <div class="warning-box" style="margin-top:12px;">⚠ Leads stuck in Proposal/Negotiation have no recorded reason. Recommendation: add a mandatory "stall reason" field in the CRM.</div>
+        </div>
+        <div class="funnel-insight">
+          <div class="insight-box" style="border-top:4px solid var(--navy)">
+            <div class="ins-title" style="color:var(--gray)">Total Leads Entered</div>
+            <div class="big-stat" style="color:var(--navy);font-size:64px">600</div>
+            <div class="big-stat-label">FY 2024 · 8 channels · 6 reps</div>
+          </div>
+          <div class="insight-box" style="margin-top:14px;border-top:4px solid var(--red)">
+            <div class="ins-title" style="color:var(--gray)">Final Win Rate</div>
+            <div class="big-stat" style="color:var(--red)">6%</div>
+            <div class="big-stat-label">36 out of 600 leads closed</div>
+          </div>
+          <div class="insight-box" style="margin-top:14px;border-top:4px solid var(--amber)">
+            <div class="ins-title" style="color:var(--gray)">Qualified → Won</div>
+            <div class="big-stat" style="color:var(--amber)">12.9%</div>
+            <div class="big-stat-label">Marketing works. Closing doesn't.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 3: CHANNELS -->
+  <div class="slide light-slide" id="s3">
+    <div class="side-bar"></div>
+    <div class="slide-header">
+      <div class="slide-label" style="color:var(--navy)">Channel Performance</div>
+      <h2>Where Should the <span style="color:var(--navy)">$3.2M</span> Budget Go?</h2>
+    </div>
+    <div class="slide-body">
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-card-title">Win Rate by Channel (%)</div>
+          <div style="position:relative;flex:1;min-height:0"><canvas id="chWR"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-title">Lead Volume by Channel</div>
+          <div style="position:relative;flex:1;min-height:0"><canvas id="chVol"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 4: MARCUS -->
+  <div class="slide light-slide" id="s4">
+    <div class="side-bar"></div>
+    <div class="slide-header">
+      <div class="slide-label" style="color:var(--amber)">Finding 02</div>
+      <h2>One Rep is Carrying the Hardest Deals —<br><span>And It's Costing Us</span></h2>
+    </div>
+    <div class="slide-body">
+      <div class="marcus-grid">
+        <div class="stat-card" style="--sc:var(--red)"><div class="sv">50.9%</div><div class="sl">Enterprise leads assigned to Marcus</div></div>
+        <div class="stat-card" style="--sc:var(--amber)"><div class="sv">6×</div><div class="sl">More complex deals than team average</div></div>
+        <div class="stat-card" style="--sc:var(--red)"><div class="sv">50.7h</div><div class="sl">Avg response time on Enterprise vs Sarah 6.7h</div></div>
+        <div class="stat-card" style="--sc:var(--green)"><div class="sv" style="font-size:28px">$280K</div><div class="sl">Avg deal size — highest on team</div></div>
+      </div>
+      <div class="marcus-charts">
+        <div class="chart-card">
+          <div class="chart-card-title">Enterprise % per Rep</div>
+          <div style="position:relative;flex:1;min-height:180px"><canvas id="marcusEnt"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-title">Win Rate per Rep (%)</div>
+          <div style="position:relative;flex:1;min-height:180px"><canvas id="repWR"></canvas></div>
+        </div>
+      </div>
+      <div style="margin-top:14px;background:#fffbf0;border:1px solid #EF9F27;border-radius:8px;padding:12px 16px;font-size:12px;color:#1E2761;line-height:1.6;">
+        <strong>Key Insight:</strong> Marcus is a true Enterprise specialist — 3 deals avg $280,867 each. He has 0% win rate on Small/Medium/Large. The fix: focus him exclusively on Enterprise, reassign everything else to Sarah (22.2% Enterprise win rate) and Emily. Hire a 7th rep to absorb overflow.
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 5: LINKEDIN -->
+  <div class="slide light-slide" id="s5">
+    <div class="side-bar"></div>
+    <div class="slide-header">
+      <div class="slide-label" style="color:var(--green)">Finding 03</div>
+      <h2>LinkedIn Works —<br><span>We're Just Too Slow to Close It</span></h2>
+    </div>
+    <div class="slide-body">
+      <div class="li-grid">
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div class="li-card good">
+            <div style="font-size:12px;font-weight:600;color:var(--green);text-transform:uppercase;letter-spacing:0.1em">Response within 3 hours</div>
+            <div class="li-result good">Deal Stays Alive ✓</div>
+            <div class="li-stat">Won deal avg response: <strong>3 hours</strong></div>
+            <div class="li-stat">Fast response keeps the conversation open and significantly increases closing odds</div>
+            <div class="li-stat">Speed doesn't guarantee a sale — but it preserves the opportunity</div>
+          </div>
+          <div class="li-card bad">
+            <div style="font-size:12px;font-weight:600;color:var(--red);text-transform:uppercase;letter-spacing:0.1em">Response after 18 hours</div>
+            <div class="li-result bad">Opportunity Eliminated ✗</div>
+            <div class="li-stat"><strong>17.8%</strong> of all LinkedIn leads were never reached in time</div>
+            <div class="li-stat">18 companies reached out — and got no timely response</div>
+            <div class="li-stat">LI_Decision_Makers: worst offender at <strong>37.5% missed</strong></div>
+          </div>
+          <div class="rec-box">
+            <strong>Important nuance:</strong> Fast response does not guarantee a closed deal. But a slow response guarantees a lost opportunity. The goal is to keep the door open — not to force a sale. Set a 4-hour SLA to preserve every chance at conversion.
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-title">LinkedIn — Missed Opportunities by Campaign</div>
+          <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:4px;">
+            <thead>
+              <tr style="border-bottom:1px solid #e2e8f0;">
+                <th style="text-align:left;padding:7px 8px;color:#64748B;font-size:11px;font-weight:600;">Campaign</th>
+                <th style="text-align:center;padding:7px 8px;color:#64748B;font-size:11px;font-weight:600;">Leads</th>
+                <th style="text-align:center;padding:7px 8px;color:#64748B;font-size:11px;font-weight:600;">Missed</th>
+                <th style="text-align:center;padding:7px 8px;color:#E24B4A;font-size:11px;font-weight:600;">Missed %</th>
+                <th style="text-align:center;padding:7px 8px;color:#64748B;font-size:11px;font-weight:600;">Avg Response</th>
+                <th style="text-align:right;padding:7px 8px;color:#E24B4A;font-size:11px;font-weight:600;">Value Lost</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="border-bottom:0.5px solid #f0f0f0;background:#fff5f5;">
+                <td style="padding:8px;font-weight:600;color:#1E2761;">LI_Decision_Makers</td>
+                <td style="padding:8px;text-align:center;color:#64748B;">16</td>
+                <td style="padding:8px;text-align:center;color:#E24B4A;font-weight:600;">6</td>
+                <td style="padding:8px;text-align:center;"><span style="background:#FCEBEB;color:#791F1F;padding:2px 8px;border-radius:20px;font-weight:600;">37.5%</span></td>
+                <td style="padding:8px;text-align:center;color:#E24B4A;font-weight:500;">24.8h</td>
+                <td style="padding:8px;text-align:right;color:#E24B4A;font-weight:600;">$454,200</td>
+              </tr>
+              <tr style="border-bottom:0.5px solid #f0f0f0;">
+                <td style="padding:8px;font-weight:600;color:#1E2761;">LI_Industry_Vertical</td>
+                <td style="padding:8px;text-align:center;color:#64748B;">28</td>
+                <td style="padding:8px;text-align:center;color:#E24B4A;font-weight:600;">5</td>
+                <td style="padding:8px;text-align:center;"><span style="background:#FAEEDA;color:#633806;padding:2px 8px;border-radius:20px;font-weight:600;">17.9%</span></td>
+                <td style="padding:8px;text-align:center;color:#EF9F27;font-weight:500;">21.4h</td>
+                <td style="padding:8px;text-align:right;color:#E24B4A;font-weight:600;">$206,800</td>
+              </tr>
+              <tr style="border-bottom:0.5px solid #f0f0f0;">
+                <td style="padding:8px;font-weight:600;color:#1E2761;">LI_Tech_Leaders</td>
+                <td style="padding:8px;text-align:center;color:#64748B;">34</td>
+                <td style="padding:8px;text-align:center;color:#E24B4A;font-weight:600;">5</td>
+                <td style="padding:8px;text-align:center;"><span style="background:#FAEEDA;color:#633806;padding:2px 8px;border-radius:20px;font-weight:600;">14.7%</span></td>
+                <td style="padding:8px;text-align:center;color:#EF9F27;font-weight:500;">22.9h</td>
+                <td style="padding:8px;text-align:right;color:#E24B4A;font-weight:600;">$256,500</td>
+              </tr>
+              <tr style="border-bottom:0.5px solid #f0f0f0;">
+                <td style="padding:8px;font-weight:600;color:#1E2761;">LI_CFO_Suite</td>
+                <td style="padding:8px;text-align:center;color:#64748B;">23</td>
+                <td style="padding:8px;text-align:center;color:#EF9F27;font-weight:600;">2</td>
+                <td style="padding:8px;text-align:center;"><span style="background:#EAF3DE;color:#27500A;padding:2px 8px;border-radius:20px;font-weight:600;">8.7%</span></td>
+                <td style="padding:8px;text-align:center;color:#1D9E75;font-weight:500;">17.0h</td>
+                <td style="padding:8px;text-align:right;color:#64748B;font-weight:600;">$20,400</td>
+              </tr>
+              <tr style="background:#f8f9fc;border-top:2px solid #e2e8f0;">
+                <td style="padding:8px;font-weight:700;color:#1E2761;">Total</td>
+                <td style="padding:8px;text-align:center;font-weight:700;color:#1E2761;">101</td>
+                <td style="padding:8px;text-align:center;font-weight:700;color:#E24B4A;">18</td>
+                <td style="padding:8px;text-align:center;"><span style="background:#FCEBEB;color:#791F1F;padding:2px 8px;border-radius:20px;font-weight:700;">17.8%</span></td>
+                <td style="padding:8px;text-align:center;color:#64748B;">—</td>
+                <td style="padding:8px;text-align:right;font-weight:700;color:#E24B4A;">$937,900</td>
+              </tr>
+            </tbody>
+          </table>
+          <div style="margin-top:12px;font-size:11px;color:#E24B4A;background:#fff5f5;border-radius:6px;padding:8px 12px;">
+            18 companies reached out — sales reps never responded in time. Nearly $1M in pipeline lost.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 6: SEASONALITY -->
+  <div class="slide light-slide" id="s6">
+    <div class="side-bar"></div>
+    <div class="slide-header">
+      <div class="slide-label" style="color:var(--navy)">Finding 04</div>
+      <h2>Our Customers Buy on a Budget Cycle —<br><span style="color:var(--navy)">Are We Selling on Theirs?</span></h2>
+    </div>
+    <div class="slide-body">
+      <div class="season-layout">
+        <div class="chart-card">
+          <div class="chart-card-title">Monthly Lead Volume & Deals Won</div>
+          <div style="position:relative;flex:1;min-height:0"><canvas id="monthly"></canvas></div>
+        </div>
+        <div class="season-cards">
+          <div class="season-card" style="--sc:var(--green)">
+            <div class="season-icon">↑</div>
+            <div class="season-content">
+              <h4>Q1 — Feb/Mar: Golden Window #1</h4>
+              <p>Feb: 9.6% win rate · Mar: 9.1% — highest of the year. Companies implement at fiscal year start.</p>
+            </div>
+          </div>
+          <div class="season-card" style="--sc:var(--red)">
+            <div class="season-icon">↓</div>
+            <div class="season-content">
+              <h4>April & June: Dead Months</h4>
+              <p>April: 0 deals, 0% win rate. June: 1 deal, 2.1%. Do not spend marketing budget here.</p>
+            </div>
+          </div>
+          <div class="season-card" style="--sc:var(--green)">
+            <div class="season-icon">↑</div>
+            <div class="season-content">
+              <h4>November: Golden Window #2</h4>
+              <p>Avg deal $115,880 — highest of the year. $579,400 total revenue. Budget flushing before year-end.</p>
+            </div>
+          </div>
+          <div class="season-card" style="--sc:var(--navy)">
+            <div class="season-icon" style="font-size:18px">→</div>
+            <div class="season-content">
+              <h4>Action</h4>
+              <p>Double outreach Jan/Feb and Oct/Nov. Pause paid campaigns in April and June.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 7: KPIs -->
+  <div class="slide" id="s7">
+    <div class="side-bar" style="background:var(--ice)"></div>
+    <div class="slide-header">
+      <div class="slide-label">KPI Framework</div>
+      <h2 style="color:white;font-family:'Playfair Display',serif;font-size:clamp(22px,3vw,36px)">5 KPIs to Track Every Week</h2>
+    </div>
+    <div class="slide-body">
+      <table class="kpi-table">
+        <thead>
+          <tr><th>KPI</th><th>Formula</th><th>Current</th><th>Target</th><th>Owner</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><div class="kpi-name">Win Rate</div><div class="kpi-formula">Won ÷ Total Leads × 100</div></td>
+            <td class="kpi-formula">Won ÷ Total Leads × 100</td>
+            <td><div class="kpi-current" style="color:var(--red)">6.0%</div></td>
+            <td><div class="kpi-target">12%</div></td>
+            <td><span class="owner-badge owner-sales">Sales</span></td>
+          </tr>
+          <tr>
+            <td><div class="kpi-name">Lead Assignment Balance</div><div class="kpi-formula">% Enterprise per rep · Small/Medium redistribution</div></td>
+            <td class="kpi-formula">% Enterprise per rep</td>
+            <td><div class="kpi-current" style="color:var(--red)">50.9%</div></td>
+            <td><div class="kpi-target">Max 30% · Small/Medium → Sarah & Emily</div></td>
+            <td><span class="owner-badge owner-revops">RevOps</span></td>
+          </tr>
+          <tr>
+            <td><div class="kpi-name">Qualified-to-Win Rate</div><div class="kpi-formula">Won ÷ Qualified × 100</div></td>
+            <td class="kpi-formula">Won ÷ Qualified × 100</td>
+            <td><div class="kpi-current" style="color:var(--red)">12.9%</div></td>
+            <td><div class="kpi-target">20%</div></td>
+            <td><span class="owner-badge owner-sales">Sales</span></td>
+          </tr>
+          <tr>
+            <td><div class="kpi-name">SMB Pipeline Velocity</div><div class="kpi-formula">Avg days to close Small/Medium</div></td>
+            <td class="kpi-formula">Avg days to close Small/Medium</td>
+            <td><div class="kpi-current" style="color:var(--amber)">65 days</div></td>
+            <td><div class="kpi-target">50 days</div></td>
+            <td><span class="owner-badge owner-sales">Sales</span></td>
+          </tr>
+          <tr>
+            <td><div class="kpi-name">Response Failure Rate</div><div class="kpi-formula">סוג 1: לא טופלו בכלל (New) · סוג 2: אבדו בגלל No Response</div></td>
+            <td class="kpi-formula">(Never Contacted + Lost No Response) ÷ Total Leads × 100</td>
+            <td><div class="kpi-current" style="color:var(--red)">14% · $4.77M</div></td>
+            <td><div class="kpi-target">פחות מ-5%</div></td>
+            <td><span class="owner-badge owner-both">Sales + RevOps</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="slide light-slide" id="s8">
+    <div class="side-bar"></div>
+    <div class="slide-header">
+      <div class="slide-label" style="color:var(--green)">Action Plan</div>
+      <h2>3 Actions That Will Move the Needle —<br><span>Starting Now</span></h2>
+    </div>
+    <div class="slide-body">
+      <div class="action-list">
+        <div class="action-item">
+          <div class="action-num" style="background:var(--red)">1</div>
+          <div class="action-body">
+            <h4>Rebalance Lead Distribution</h4>
+            <p>Cap Enterprise leads per rep at 15%. Reassign Small/Medium from Marcus to Sarah & Emily.</p>
+          </div>
+          <div class="action-tags">
+            <span class="tag tag-when">Immediately</span>
+            <span class="tag tag-who">RevOps</span>
+          </div>
+        </div>
+        <div class="action-item">
+          <div class="action-num" style="background:var(--amber)">2</div>
+          <div class="action-body">
+            <h4>Set 4-Hour SLA for LinkedIn + Auto-Alerts</h4>
+            <p>Alert reps after 2 hours. LinkedIn Win Rate expected to double.</p>
+          </div>
+          <div class="action-tags">
+            <span class="tag tag-when">This Week</span>
+            <span class="tag tag-who">Sales + RevOps</span>
+          </div>
+        </div>
+        <div class="action-item">
+          <div class="action-num" style="background:var(--green)">3</div>
+          <div class="action-body">
+            <h4>Hire One Additional Sales Rep</h4>
+            <p>30.5% of leads go untouched. A 7th rep absorbs overflow and cuts response time across the board.</p>
+          </div>
+          <div class="action-tags">
+            <span class="tag tag-when">Next Quarter</span>
+            <span class="tag tag-who">Management</span>
+          </div>
+        </div>
+      </div>
+      <div class="biz-case">
+        <strong>Business Case:</strong> 45 deals lost to "No Response" × $50K avg = <strong>$2.25M lost</strong>. One rep costs far less than that.
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 9: LIMITATIONS -->
+  <div class="slide light-slide" id="s9">
+    <div class="side-bar"></div>
+    <div class="slide-header">
+      <div class="slide-label" style="color:var(--gray)">Limitations & Next Steps</div>
+      <h2>What the Data <span style="color:var(--gray)">Can't Tell Us</span> — And What We Should Do About It</h2>
+    </div>
+    <div class="slide-body">
+      <div class="lim-grid">
+        <div class="lim-col">
+          <h3>Data Limitations</h3>
+          <div class="lim-item">No "stall reason" field in CRM — we don't know why deals get stuck in Proposal/Negotiation. Add mandatory field.</div>
+          <div class="lim-item" style="border-left:3px solid var(--red);padding-left:12px"><strong>Missing: Ad Impressions data</strong> — without knowing how many times each ad was shown, we can't tell if the problem is reach or relevance.</div>
+          <div class="lim-item" style="border-left:3px solid var(--red);padding-left:12px"><strong>Missing: Click-Through Rate (CTR)</strong> — how many people clicked out of those who saw the ad. Needed to evaluate creative performance.</div>
+          <div class="lim-item" style="border-left:3px solid var(--red);padding-left:12px"><strong>Missing: Website behavior data</strong> — at what stage did visitors drop off before making first contact? Requires Google Analytics or Hotjar integration.</div>
+        </div>
+        <div class="lim-col">
+          <h3>Low Cost / No Cost Opportunities</h3>
+          <div class="opp-item" style="--oc:var(--green)">
+            <div class="opp-title">Referral Program</div>
+            <div class="opp-body">Incentivize customers to refer — 17.4% Win Rate, nearly $0 cost</div>
+          </div>
+          <div class="opp-item" style="--oc:var(--navy)">
+            <div class="opp-title">More Webinars</div>
+            <div class="opp-body">Increase frequency in Q1 & Q4 — 6.17% Win Rate + brand awareness</div>
+          </div>
+          <div class="opp-item" style="--oc:var(--amber)">
+            <div class="opp-title">Trade Shows & Conferences</div>
+            <div class="opp-body">$139K avg deal size — highest of any channel</div>
+          </div>
+          <div class="opp-item" style="--oc:var(--gray)">
+            <div class="opp-title">Maintain Google Ads</div>
+            <div class="opp-body">6 deals closed — keep the pace, don't change what works</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 10: APPENDIX -->
+  <div class="slide" id="s10">
+    <div class="slide-header">
+      <div class="slide-label">Appendix</div>
+      <h2 style="color:white;font-family:'Playfair Display',serif;font-size:clamp(22px,3vw,36px)">Supporting Data & SQL Queries</h2>
+    </div>
+    <div class="slide-body">
+      <div class="app-grid">
+        <div>
+          <h3>Key Charts</h3>
+          <div class="app-item"><div class="app-dot"></div>Funnel Drop-off Chart</div>
+          <div class="app-item"><div class="app-dot"></div>Channel Win Rate Comparison</div>
+          <div class="app-item"><div class="app-dot"></div>Marcus vs Team — Lead Distribution</div>
+          <div class="app-item"><div class="app-dot"></div>LinkedIn Won vs Lost — Response Time</div>
+          <div class="app-item"><div class="app-dot"></div>Monthly Seasonality Chart</div>
+        </div>
+        <div>
+          <h3>SQL Queries Used</h3>
+          <div class="app-item"><div class="app-dot"></div>Funnel Analysis</div>
+          <div class="app-item"><div class="app-dot"></div>Channel Performance</div>
+          <div class="app-item"><div class="app-dot"></div>Rep Performance</div>
+          <div class="app-item"><div class="app-dot"></div>Response Time Impact</div>
+          <div class="app-item"><div class="app-dot"></div>LinkedIn Deep Dive</div>
+          <div class="app-item"><div class="app-dot"></div>Lost Deal Analysis</div>
+          <div class="app-item"><div class="app-dot"></div>Seasonality</div>
+          <div class="app-item"><div class="app-dot"></div>Company Size vs Rep</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- NAVIGATION -->
+<div class="nav">
+  <button class="nav-btn" id="prevBtn">←</button>
+  <div class="nav-dots" id="dots"></div>
+  <button class="nav-btn" id="nextBtn">→</button>
+  <div class="slide-counter" id="counter">1 / 10</div>
+</div>
+
+<script>
+const slides = document.querySelectorAll('.slide');
+const dots = document.getElementById('dots');
+const counter = document.getElementById('counter');
+let current = 0;
+let chartsBuilt = {};
+
+// Build dots
+slides.forEach((_, i) => {
+  const d = document.createElement('div');
+  d.className = 'dot' + (i === 0 ? ' active' : '');
+  d.onclick = () => goTo(i);
+  dots.appendChild(d);
+});
+
+function goTo(n) {
+  if (n < 0 || n >= slides.length) return;
+  slides[current].classList.remove('active');
+  slides[current].classList.add('exit');
+  setTimeout(() => slides[current].classList.remove('exit'), 500);
+  current = n;
+  slides[current].classList.add('active');
+  document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === current));
+  counter.textContent = (current + 1) + ' / ' + slides.length;
+  buildCharts(current);
+}
+
+document.getElementById('prevBtn').onclick = () => goTo(current - 1);
+document.getElementById('nextBtn').onclick = () => goTo(current + 1);
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') goTo(current + 1);
+  if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   goTo(current - 1);
+});
+
+// ─── CHARTS ───
+const channels    = ['Referral','Trade Show','Webinar','Content DL','Cold Email','Google Ads','Organic','LinkedIn'];
+const chWRData    = [17.39, 8.89, 6.17, 5.88, 5.62, 5.56, 5.06, 1.0];
+const chVolLabels = ['Referral','Trade Show','Content DL','Organic','Webinar','Cold Email','LinkedIn','Google Ads'];
+const chVolData   = [46, 45, 51, 79, 81, 89, 101, 108];
+const chColors    = chWRData.map(v => v >= 15 ? '#1D9E75' : v >= 8 ? '#EF9F27' : '#E24B4A');
+
+const reps = ['Sarah Chen','Emily Rodriguez','Olivia Foster','James Morrison','David Park','Marcus Webb'];
+const repWRData  = [11.88, 10.19, 5.38, 3.09, 2.35, 2.59];
+const entPctData = [8.9, 7.4, 9.7, 7.2, 8.2, 50.9];
+const repColors  = repWRData.map(v => v >= 10 ? '#1D9E75' : v >= 5 ? '#EF9F27' : '#E24B4A');
+const entColors  = entPctData.map(v => v > 30 ? '#E24B4A' : '#378ADD');
+
+const liLabels = ['LinkedIn','Google Ads','Cold Email','Webinar','Referral','Trade Show','Organic','Content DL'];
+const liCloseData = [10, 50, 50, 33.3, 61.5, 50, 36.4, 37.5];
+
+const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const mLeads = [46,52,66,41,46,48,57,62,49,43,48,42];
+const mWon   = [1,5,6,0,4,1,3,3,2,3,5,3];
+
+const chartDefaults = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } };
+
+function buildCharts(idx) {
+  if (chartsBuilt[idx]) return;
+  chartsBuilt[idx] = true;
+
+  if (idx === 2) {
+    new Chart(document.getElementById('chWR'), { type: 'bar',
+      data: { labels: channels, datasets: [{ data: chWRData, backgroundColor: chColors, borderRadius: 5, borderSkipped: false }] },
+      options: { ...chartDefaults, indexAxis: 'y',
+        scales: { x: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#888', callback: v => v + '%' } }, y: { grid: { display: false }, ticks: { color: '#444', font: { size: 11 } } } },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.raw.toFixed(1)}%` } } }
+      }
+    });
+    new Chart(document.getElementById('chVol'), { type: 'bar',
+      data: { labels: chVolLabels, datasets: [{ data: chVolData, backgroundColor: '#378ADD', borderRadius: 5, borderSkipped: false }] },
+      options: { ...chartDefaults, indexAxis: 'y',
+        scales: { x: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#888' } }, y: { grid: { display: false }, ticks: { color: '#444', font: { size: 11 } } } },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.raw} leads` } } }
+      }
+    });
+  }
+
+  if (idx === 3) {
+    new Chart(document.getElementById('marcusEnt'), { type: 'bar',
+      data: { labels: reps, datasets: [{ data: entPctData, backgroundColor: entColors, borderRadius: 4, borderSkipped: false }] },
+      options: { ...chartDefaults, indexAxis: 'y',
+        scales: { x: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#888', callback: v => v + '%' } }, y: { grid: { display: false }, ticks: { color: '#444', font: { size: 10 } } } },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.raw.toFixed(1)}% of workload` } } }
+      }
+    });
+    new Chart(document.getElementById('repWR'), { type: 'bar',
+      data: { labels: reps, datasets: [{ data: repWRData, backgroundColor: repColors, borderRadius: 4, borderSkipped: false }] },
+      options: { ...chartDefaults, indexAxis: 'y',
+        scales: { x: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#888', callback: v => v + '%' } }, y: { grid: { display: false }, ticks: { color: '#444', font: { size: 10 } } } },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.raw.toFixed(2)}%` } } }
+      }
+    });
+  }
+
+  if (idx === 4) {
+    new Chart(document.getElementById('liClose'), { type: 'bar',
+      data: { labels: liLabels, datasets: [{ data: liCloseData, backgroundColor: liLabels.map(l => l === 'LinkedIn' ? '#E24B4A' : '#1D9E75'), borderRadius: 4, borderSkipped: false }] },
+      options: { ...chartDefaults, indexAxis: 'y',
+        scales: { x: { max: 100, grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#888', callback: v => v + '%' } }, y: { grid: { display: false }, ticks: { color: '#444', font: { size: 11 } } } },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.raw.toFixed(1)}% Negotiation→Won` } } }
+      }
+    });
+  }
+
+  if (idx === 5) {
+    new Chart(document.getElementById('monthly'), { type: 'bar',
+      data: { labels: months, datasets: [
+        { label: 'Leads', data: mLeads, backgroundColor: '#B5D4F4', borderRadius: 3, yAxisID: 'y' },
+        { label: 'Won',   data: mWon,   backgroundColor: '#1D9E75', borderRadius: 3, yAxisID: 'y2' }
+      ]},
+      options: { ...chartDefaults,
+        plugins: { legend: { display: true, labels: { color: '#444', font: { size: 11 } } }, tooltip: {} },
+        scales: {
+          y:  { position: 'left',  grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#888' } },
+          y2: { position: 'right', grid: { display: false }, ticks: { color: '#1D9E75' } },
+          x:  { grid: { display: false }, ticks: { color: '#888', font: { size: 11 }, autoSkip: false } }
+        }
+      }
+    });
+  }
+}
+
+buildCharts(0);
+</script>
+</body>
+</html>
